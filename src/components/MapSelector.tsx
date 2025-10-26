@@ -40,7 +40,7 @@ export default function MapSelector({ onSelectMap }: MapSelectorProps) {
                 <div className="space-y-2 text-slate-400">
                   <div className="flex justify-between text-sm">
                     <span>Total Tiles:</span>
-                    <span className="text-white font-medium">{map.tileCount}</span>
+                    <span className="text-white font-medium">{map.tileCount - (map.nonSelectableTiles?.size || 0)}</span>
                   </div>
                   <div className="flex justify-between text-sm">
                     <span>Starting Areas:</span>
