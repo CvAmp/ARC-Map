@@ -7,6 +7,7 @@ export interface MapConfig {
   postsOfMurong: Set<string>;
   vaultTile: string;
   postsRequired: number;
+  nonSelectableTiles?: Set<string>;
 }
 
 export const MAPS: Record<string, MapConfig> = {
@@ -19,6 +20,7 @@ export const MAPS: Record<string, MapConfig> = {
     postsOfMurong: new Set(['tile-39', 'tile-15', 'tile-28', 'tile-37']),
     vaultTile: 'tile-36',
     postsRequired: 2,
+    nonSelectableTiles: new Set(['tile-16', 'tile-35']),
   },
   'second-map': {
     id: 'second-map',

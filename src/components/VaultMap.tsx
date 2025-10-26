@@ -47,9 +47,14 @@ export default function VaultMap({ mapConfig, tileColors, onTileClick }: VaultMa
             paths.forEach((path, index) => {
               const tileId = `tile-${index}`;
               path.setAttribute('data-tile-id', tileId);
-              path.classList.add('tile-clickable');
 
               const element = path as HTMLElement;
+              const isNonSelectable = mapConfig.nonSelectableTiles?.has(tileId);
+
+              if (!isNonSelectable) {
+                path.classList.add('tile-clickable');
+              }
+
               element.style.fill = '#8c755a';
             });
 
@@ -80,6 +85,7 @@ export default function VaultMap({ mapConfig, tileColors, onTileClick }: VaultMa
     paths.forEach((path, index) => {
       const tileId = `tile-${index}`;
       const element = path as HTMLElement;
+      const isNonSelectable = mapConfig.nonSelectableTiles?.has(tileId);
 
       element.style.fill = tileColors[tileId] || '#8c755a';
 
@@ -88,15 +94,17 @@ export default function VaultMap({ mapConfig, tileColors, onTileClick }: VaultMa
         path.removeEventListener('click', existingHandler);
       }
 
-      const clickHandler = (e: Event) => {
-        e.preventDefault();
-        e.stopPropagation();
-        console.log(`Tile ${tileId} clicked`);
-        onTileClick(tileId);
-      };
+      if (!isNonSelectable) {
+        const clickHandler = (e: Event) => {
+          e.preventDefault();
+          e.stopPropagation();
+          console.log(`Tile ${tileId} clicked`);
+          onTileClick(tileId);
+        };
 
-      (path as any)._clickHandler = clickHandler;
-      path.addEventListener('click', clickHandler);
+        (path as any)._clickHandler = clickHandler;
+        path.addEventListener('click', clickHandler);
+      }
     });
 
     return () => {
@@ -107,7 +115,7 @@ export default function VaultMap({ mapConfig, tileColors, onTileClick }: VaultMa
         }
       });
     };
-  }, [svgLoaded, tileColors, onTileClick]);
+  }, [svgLoaded, tileColors, onTileClick, mapConfig]);
 
   return (
     <div className="relative bg-slate-800 min-h-[400px]">
