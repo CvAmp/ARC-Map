@@ -1,8 +1,11 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Loader2 } from 'lucide-react';
 import VaultMap from './components/VaultMap';
 import MapSelector from './components/MapSelector';
-import { MAPS } from './config/maps';
+import { mapLoader, LoadedMap } from './lib/mapLoader';
+import { Database } from './types/database';
+
+type MapRow = Database['public']['Tables']['maps']['Row'];
 
 interface TileColors {
   [key: string]: string;
@@ -21,95 +24,123 @@ function App() {
   const [selectedMapId, setSelectedMapId] = useState<string | null>(null);
   const [selectedColor, setSelectedColor] = useState(COLORS[0].value);
   const [tileColors, setTileColors] = useState<TileColors>({});
+  const [loadedMap, setLoadedMap] = useState<LoadedMap | null>(null);
+  const [isLoadingMap, setIsLoadingMap] = useState(false);
 
-  const selectedMap = selectedMapId ? MAPS[selectedMapId] : null;
+  const selectedMap = loadedMap?.map || null;
+  const tiles = loadedMap?.tiles || [];
 
   useEffect(() => {
     const savedMapId = localStorage.getItem(SELECTED_MAP_KEY);
-    if (savedMapId && MAPS[savedMapId]) {
+    if (savedMapId) {
       setSelectedMapId(savedMapId);
     }
   }, []);
 
   useEffect(() => {
     if (!selectedMapId) {
+      setLoadedMap(null);
       setTileColors({});
       return;
     }
 
-    const storageKey = `map-tile-colors-${selectedMapId}`;
-    const saved = localStorage.getItem(storageKey);
-    if (saved) {
+    async function loadMapData() {
+      setIsLoadingMap(true);
       try {
-        setTileColors(JSON.parse(saved));
-      } catch (e) {
-        console.error('Failed to parse saved colors:', e);
+        const mapData = await mapLoader.loadMap(selectedMapId);
+        setLoadedMap(mapData);
+
+        if (mapData) {
+          const colors = await mapLoader.getTileColors(mapData.map.id);
+          setTileColors(colors);
+        }
+      } catch (error) {
+        console.error('Error loading map:', error);
+        setLoadedMap(null);
         setTileColors({});
+      } finally {
+        setIsLoadingMap(false);
       }
-    } else {
-      setTileColors({});
     }
+
+    loadMapData();
   }, [selectedMapId]);
 
-  const handleTileClick = useCallback((tileId: string) => {
-    if (!selectedMap) return;
+  const handleTileClick = useCallback(async (tileId: string) => {
+    if (!selectedMap || !selectedMapId) return;
 
-    setTileColors(prevColors => {
-      const newTileColors = { ...prevColors };
-      const currentTileColor = newTileColors[tileId];
+    const currentTileColor = tileColors[tileId];
+    const config = selectedMap.config || {};
 
-      console.log('Tile clicked:', tileId);
-      console.log('Current tile color:', currentTileColor);
-      console.log('Selected color:', selectedColor);
+    console.log('Tile clicked:', tileId);
+    console.log('Current tile color:', currentTileColor);
+    console.log('Selected color:', selectedColor);
 
-      if (tileId === selectedMap.vaultTile && currentTileColor !== selectedColor) {
-        const postsControlled = Array.from(selectedMap.postsOfMurong).filter(
-          postId => newTileColors[postId] === selectedColor
-        ).length;
+    if (config.vaultTile && tileId === config.vaultTile && currentTileColor !== selectedColor) {
+      const postsOfMurong = Array.isArray(config.postsOfMurong) ? config.postsOfMurong : [];
+      const postsRequired = config.postsRequired || 0;
 
-        console.log(`Posts controlled by ${selectedColor}:`, postsControlled);
+      const postsControlled = postsOfMurong.filter(
+        postId => tileColors[postId] === selectedColor
+      ).length;
 
-        if (postsControlled < selectedMap.postsRequired) {
-          console.log(`Cannot capture Vault: Need at least ${selectedMap.postsRequired} Posts of Murong`);
-          alert(`You must control at least ${selectedMap.postsRequired} Posts of Murong to capture the Vault!`);
-          return prevColors;
+      console.log(`Posts controlled by ${selectedColor}:`, postsControlled);
+
+      if (postsControlled < postsRequired) {
+        console.log(`Cannot capture Vault: Need at least ${postsRequired} Posts of Murong`);
+        alert(`You must control at least ${postsRequired} Posts of Murong to capture the Vault!`);
+        return;
+      }
+    }
+
+    try {
+      const newColor = currentTileColor === selectedColor ? null : selectedColor;
+      await mapLoader.setTileColor(selectedMapId, tileId, newColor);
+
+      setTileColors(prevColors => {
+        const newTileColors = { ...prevColors };
+        if (newColor === null) {
+          delete newTileColors[tileId];
+        } else {
+          newTileColors[tileId] = newColor;
         }
-      }
-
-      if (currentTileColor === selectedColor) {
-        console.log('Removing color from tile');
-        delete newTileColors[tileId];
-      } else {
-        console.log('Applying color to tile');
-        newTileColors[tileId] = selectedColor;
-      }
-
-      const storageKey = `map-tile-colors-${selectedMapId}`;
-      localStorage.setItem(storageKey, JSON.stringify(newTileColors));
-      return newTileColors;
-    });
-  }, [selectedColor, selectedMap, selectedMapId]);
+        return newTileColors;
+      });
+    } catch (error) {
+      console.error('Error updating tile color:', error);
+    }
+  }, [selectedColor, selectedMap, selectedMapId, tileColors]);
 
   const colorCounts = useMemo(() => {
     if (!selectedMap) return {};
+
+    const config = selectedMap.config || {};
+    const stagingAreas = new Set(Array.isArray(config.startingStagingAreas) ? config.startingStagingAreas : []);
 
     const counts: { [key: string]: number } = {};
     COLORS.forEach(color => {
       counts[color.value] = Object.entries(tileColors)
         .filter(([tileId, tileColor]) =>
-          !selectedMap.startingStagingAreas.has(tileId) &&
+          !stagingAreas.has(tileId) &&
           tileColor === color.value
         ).length;
     });
     return counts;
   }, [tileColors, selectedMap]);
 
-  const handleClearAll = useCallback(() => {
-    if (!selectedMapId) return;
-    setTileColors({});
-    const storageKey = `map-tile-colors-${selectedMapId}`;
-    localStorage.removeItem(storageKey);
-  }, [selectedMapId]);
+  const handleClearAll = useCallback(async () => {
+    if (!selectedMapId || !loadedMap) return;
+
+    try {
+      const tileIds = Object.keys(tileColors);
+      for (const tileId of tileIds) {
+        await mapLoader.setTileColor(selectedMapId, tileId, null);
+      }
+      setTileColors({});
+    } catch (error) {
+      console.error('Error clearing tiles:', error);
+    }
+  }, [selectedMapId, loadedMap, tileColors]);
 
   const handleSelectMap = useCallback((mapId: string) => {
     setSelectedMapId(mapId);
@@ -121,8 +152,19 @@ function App() {
     localStorage.removeItem(SELECTED_MAP_KEY);
   }, []);
 
-  if (!selectedMap) {
+  if (!selectedMapId) {
     return <MapSelector onSelectMap={handleSelectMap} />;
+  }
+
+  if (isLoadingMap || !loadedMap) {
+    return (
+      <div className="min-h-screen bg-slate-900 flex items-center justify-center">
+        <div className="text-center">
+          <Loader2 className="w-12 h-12 text-blue-400 animate-spin mx-auto mb-4" />
+          <p className="text-slate-400 text-xl">Loading map...</p>
+        </div>
+      </div>
+    );
   }
 
   return (
@@ -178,7 +220,8 @@ function App() {
 
         <div className="bg-slate-800 rounded-xl p-6 shadow-2xl border border-slate-700">
           <VaultMap
-            mapConfig={selectedMap}
+            map={selectedMap}
+            tiles={tiles}
             selectedColor={selectedColor}
             tileColors={tileColors}
             onTileClick={handleTileClick}

@@ -9,6 +9,8 @@ type TileInsert = Database['public']['Tables']['tiles']['Insert'];
 type TileColorInsert = Database['public']['Tables']['tile_colors']['Insert'];
 
 export const mapService = {
+  supabase,
+
   async createMap(mapData: MapInsert) {
     const { data, error } = await supabase
       .from('maps')

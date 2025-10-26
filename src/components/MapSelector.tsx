@@ -1,11 +1,36 @@
-import { MapPin } from 'lucide-react';
-import { MAPS, MAP_IDS } from '../config/maps';
+import { useState, useEffect } from 'react';
+import { MapPin, Loader2 } from 'lucide-react';
+import { mapLoader, MapListItem } from '../lib/mapLoader';
 
 interface MapSelectorProps {
   onSelectMap: (mapId: string) => void;
 }
 
 export default function MapSelector({ onSelectMap }: MapSelectorProps) {
+  const [maps, setMaps] = useState<MapListItem[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    async function loadMaps() {
+      setIsLoading(true);
+      const availableMaps = await mapLoader.getAvailableMaps();
+      setMaps(availableMaps);
+      setIsLoading(false);
+    }
+    loadMaps();
+  }, []);
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-slate-900 flex items-center justify-center">
+        <div className="text-center">
+          <Loader2 className="w-12 h-12 text-blue-400 animate-spin mx-auto mb-4" />
+          <p className="text-slate-400 text-xl">Loading maps...</p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-slate-900 flex items-center justify-center p-4">
       <div className="max-w-4xl w-full">
@@ -22,12 +47,16 @@ export default function MapSelector({ onSelectMap }: MapSelectorProps) {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {MAP_IDS.map((mapId) => {
-            const map = MAPS[mapId];
+          {maps.map((map) => {
+            const config = map.config || {};
+            const startingAreas = Array.isArray(config.startingStagingAreas) ? config.startingStagingAreas.length : 0;
+            const posts = Array.isArray(config.postsOfMurong) ? config.postsOfMurong.length : 0;
+            const postsRequired = config.postsRequired || 0;
+
             return (
               <button
-                key={mapId}
-                onClick={() => onSelectMap(mapId)}
+                key={map.id}
+                onClick={() => onSelectMap(map.id)}
                 className="bg-slate-800 hover:bg-slate-700 rounded-xl p-8 border-2 border-slate-700 hover:border-blue-500 transition-all duration-200 text-left group shadow-xl hover:shadow-2xl transform hover:scale-105"
               >
                 <div className="flex items-start justify-between mb-4">
@@ -37,23 +66,33 @@ export default function MapSelector({ onSelectMap }: MapSelectorProps) {
                   <MapPin className="w-6 h-6 text-slate-500 group-hover:text-blue-400 transition-colors" />
                 </div>
 
+                {map.description && (
+                  <p className="text-slate-400 text-sm mb-4">{map.description}</p>
+                )}
+
                 <div className="space-y-2 text-slate-400">
                   <div className="flex justify-between text-sm">
                     <span>Total Tiles:</span>
-                    <span className="text-white font-medium">{map.tileCount - (map.nonSelectableTiles?.size || 0)}</span>
+                    <span className="text-white font-medium">{map.selectable_tiles}</span>
                   </div>
-                  <div className="flex justify-between text-sm">
-                    <span>Starting Areas:</span>
-                    <span className="text-white font-medium">{map.startingStagingAreas.size}</span>
-                  </div>
-                  <div className="flex justify-between text-sm">
-                    <span>Posts of Murong:</span>
-                    <span className="text-white font-medium">{map.postsOfMurong.size}</span>
-                  </div>
-                  <div className="flex justify-between text-sm">
-                    <span>Posts Required:</span>
-                    <span className="text-white font-medium">{map.postsRequired}</span>
-                  </div>
+                  {startingAreas > 0 && (
+                    <div className="flex justify-between text-sm">
+                      <span>Starting Areas:</span>
+                      <span className="text-white font-medium">{startingAreas}</span>
+                    </div>
+                  )}
+                  {posts > 0 && (
+                    <div className="flex justify-between text-sm">
+                      <span>Posts of Murong:</span>
+                      <span className="text-white font-medium">{posts}</span>
+                    </div>
+                  )}
+                  {postsRequired > 0 && (
+                    <div className="flex justify-between text-sm">
+                      <span>Posts Required:</span>
+                      <span className="text-white font-medium">{postsRequired}</span>
+                    </div>
+                  )}
                 </div>
 
                 <div className="mt-6 text-blue-400 text-sm font-medium group-hover:text-blue-300 transition-colors">

@@ -1,14 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
-import { MapConfig } from '../config/maps';
+import { Database } from '../types/database';
+
+type MapRow = Database['public']['Tables']['maps']['Row'];
+type TileRow = Database['public']['Tables']['tiles']['Row'];
 
 interface VaultMapProps {
-  mapConfig: MapConfig;
+  map: MapRow;
+  tiles: TileRow[];
   selectedColor: string;
   tileColors: { [key: string]: string };
   onTileClick: (tileId: string) => void;
 }
 
-export default function VaultMap({ mapConfig, tileColors, onTileClick }: VaultMapProps) {
+export default function VaultMap({ map, tiles, tileColors, onTileClick }: VaultMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [svgLoaded, setSvgLoaded] = useState(false);
@@ -21,8 +25,9 @@ export default function VaultMap({ mapConfig, tileColors, onTileClick }: VaultMa
 
     const loadSVG = async () => {
       try {
-        console.log(`Loading SVG: ${mapConfig.svgFilename}`);
-        const response = await fetch(`/${mapConfig.svgFilename}`);
+        const svgFilename = map.svg_filename.split('/').pop();
+        console.log(`Loading SVG: ${svgFilename}`);
+        const response = await fetch(`/${svgFilename}`);
         const svgText = await response.text();
 
         if (containerRef.current && !svgLoaded) {
@@ -49,7 +54,8 @@ export default function VaultMap({ mapConfig, tileColors, onTileClick }: VaultMa
               path.setAttribute('data-tile-id', tileId);
 
               const element = path as HTMLElement;
-              const isNonSelectable = mapConfig.nonSelectableTiles?.has(tileId);
+              const tile = tiles.find(t => t.tile_index === index);
+              const isNonSelectable = tile && !tile.is_selectable;
 
               if (!isNonSelectable) {
                 path.classList.add('tile-clickable');
@@ -71,7 +77,7 @@ export default function VaultMap({ mapConfig, tileColors, onTileClick }: VaultMa
     };
 
     loadSVG();
-  }, [svgLoaded, mapConfig.svgFilename]);
+  }, [svgLoaded, map.svg_filename, tiles]);
 
   useEffect(() => {
     if (!containerRef.current || !svgLoaded) return;
@@ -85,7 +91,8 @@ export default function VaultMap({ mapConfig, tileColors, onTileClick }: VaultMa
     paths.forEach((path, index) => {
       const tileId = `tile-${index}`;
       const element = path as HTMLElement;
-      const isNonSelectable = mapConfig.nonSelectableTiles?.has(tileId);
+      const tile = tiles.find(t => t.tile_index === index);
+      const isNonSelectable = tile && !tile.is_selectable;
 
       element.style.fill = tileColors[tileId] || '#8c755a';
 
@@ -115,7 +122,7 @@ export default function VaultMap({ mapConfig, tileColors, onTileClick }: VaultMa
         }
       });
     };
-  }, [svgLoaded, tileColors, onTileClick, mapConfig]);
+  }, [svgLoaded, tileColors, onTileClick, tiles]);
 
   return (
     <div className="relative bg-slate-800 min-h-[400px]">
