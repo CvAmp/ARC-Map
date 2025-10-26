@@ -9,13 +9,21 @@ interface MapSelectorProps {
 export default function MapSelector({ onSelectMap }: MapSelectorProps) {
   const [maps, setMaps] = useState<MapListItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     async function loadMaps() {
       setIsLoading(true);
-      const availableMaps = await mapLoader.getAvailableMaps();
-      setMaps(availableMaps);
-      setIsLoading(false);
+      setError(null);
+      try {
+        const availableMaps = await mapLoader.getAvailableMaps();
+        setMaps(availableMaps);
+      } catch (err) {
+        console.error('Failed to load maps:', err);
+        setError(err instanceof Error ? err.message : 'Failed to load maps');
+      } finally {
+        setIsLoading(false);
+      }
     }
     loadMaps();
   }, []);
@@ -26,6 +34,29 @@ export default function MapSelector({ onSelectMap }: MapSelectorProps) {
         <div className="text-center">
           <Loader2 className="w-12 h-12 text-blue-400 animate-spin mx-auto mb-4" />
           <p className="text-slate-400 text-xl">Loading maps...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="min-h-screen bg-slate-900 flex items-center justify-center p-4">
+        <div className="max-w-2xl w-full bg-slate-800 rounded-xl p-8 border border-red-500/50">
+          <h2 className="text-2xl font-bold text-red-400 mb-4">Database Setup Required</h2>
+          <p className="text-slate-300 mb-4">{error}</p>
+          <div className="bg-slate-900 rounded-lg p-4 mb-4">
+            <p className="text-slate-400 text-sm mb-2">To set up the database:</p>
+            <ol className="list-decimal list-inside text-slate-400 text-sm space-y-1">
+              <li>Open your Supabase Dashboard</li>
+              <li>Navigate to SQL Editor</li>
+              <li>Run the migration from <code className="bg-slate-800 px-2 py-0.5 rounded">supabase_migration.sql</code></li>
+              <li>Refresh this page</li>
+            </ol>
+          </div>
+          <p className="text-slate-400 text-sm">
+            See <code className="bg-slate-900 px-2 py-0.5 rounded">SETUP_INSTRUCTIONS.md</code> for detailed instructions.
+          </p>
         </div>
       </div>
     );

@@ -44,7 +44,12 @@ export const mapLoader = {
         .eq('is_public', true)
         .order('created_at', { ascending: true });
 
-      if (error) throw error;
+      if (error) {
+        console.error('Database error:', error);
+        throw new Error(
+          'Failed to connect to database. Please ensure the database migration has been run. See SETUP_INSTRUCTIONS.md for details.'
+        );
+      }
 
       return (data || []).map(map => {
         const nonSelectableTiles = Array.isArray(map.config?.nonSelectableTiles)
@@ -64,7 +69,7 @@ export const mapLoader = {
       });
     } catch (error) {
       console.error('Error loading maps:', error);
-      return [];
+      throw error;
     }
   },
 
