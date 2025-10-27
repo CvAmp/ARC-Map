@@ -140,14 +140,14 @@ export default function VaultMap({ map, tiles, tileColors, onTileClick }: VaultM
       <style>{`
         .tile-clickable {
           cursor: pointer;
-          transition: opacity 0.15s ease, filter 0.15s ease;
+          transition: opacity 0.05s ease, filter 0.05s ease;
         }
         .tile-clickable:hover {
-          opacity: 0.85;
-          filter: brightness(1.1);
+          opacity: 0.9;
+          filter: brightness(1.05);
         }
         .tile-clickable:active {
-          transform: scale(0.98);
+          transform: scale(0.99);
         }
       `}</style>
     </div>
