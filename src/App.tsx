@@ -79,47 +79,46 @@ function App() {
   const handleTileClick = useCallback(async (tileId: string) => {
     if (!selectedMap || !selectedMapId) return;
 
-    const currentTileColor = tileColors[tileId];
-    const config = selectedMap.config || {};
+    setTileColors(prevColors => {
+      const currentTileColor = prevColors[tileId];
+      const config = selectedMap.config || {};
 
-    console.log('Tile clicked:', tileId);
-    console.log('Current tile color:', currentTileColor);
-    console.log('Selected color:', selectedColor);
+      console.log('Tile clicked:', tileId);
+      console.log('Current tile color:', currentTileColor);
+      console.log('Selected color:', selectedColor);
 
-    if (config.vaultTile && tileId === config.vaultTile && currentTileColor !== selectedColor) {
-      const postsOfMurong = Array.isArray(config.postsOfMurong) ? config.postsOfMurong : [];
-      const postsRequired = config.postsRequired || 0;
+      if (config.vaultTile && tileId === config.vaultTile && currentTileColor !== selectedColor) {
+        const postsOfMurong = Array.isArray(config.postsOfMurong) ? config.postsOfMurong : [];
+        const postsRequired = config.postsRequired || 0;
 
-      const postsControlled = postsOfMurong.filter(
-        postId => tileColors[postId] === selectedColor
-      ).length;
+        const postsControlled = postsOfMurong.filter(
+          postId => prevColors[postId] === selectedColor
+        ).length;
 
-      console.log(`Posts controlled by ${selectedColor}:`, postsControlled);
+        console.log(`Posts controlled by ${selectedColor}:`, postsControlled);
 
-      if (postsControlled < postsRequired) {
-        console.log(`Cannot capture Vault: Need at least ${postsRequired} Posts of Murong`);
-        alert(`You must control at least ${postsRequired} Posts of Murong to capture the Vault!`);
-        return;
-      }
-    }
-
-    try {
-      const newColor = currentTileColor === selectedColor ? null : selectedColor;
-      await mapLoader.setTileColor(selectedMapId, tileId, newColor);
-
-      setTileColors(prevColors => {
-        const newTileColors = { ...prevColors };
-        if (newColor === null) {
-          delete newTileColors[tileId];
-        } else {
-          newTileColors[tileId] = newColor;
+        if (postsControlled < postsRequired) {
+          console.log(`Cannot capture Vault: Need at least ${postsRequired} Posts of Murong`);
+          alert(`You must control at least ${postsRequired} Posts of Murong to capture the Vault!`);
+          return prevColors;
         }
-        return newTileColors;
+      }
+
+      const newColor = currentTileColor === selectedColor ? null : selectedColor;
+
+      mapLoader.setTileColor(selectedMapId, tileId, newColor).catch(error => {
+        console.error('Error updating tile color:', error);
       });
-    } catch (error) {
-      console.error('Error updating tile color:', error);
-    }
-  }, [selectedColor, selectedMap, selectedMapId, tileColors]);
+
+      const newTileColors = { ...prevColors };
+      if (newColor === null) {
+        delete newTileColors[tileId];
+      } else {
+        newTileColors[tileId] = newColor;
+      }
+      return newTileColors;
+    });
+  }, [selectedColor, selectedMap, selectedMapId]);
 
   const colorCounts = useMemo(() => {
     if (!selectedMap) return {};
