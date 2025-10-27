@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { ZoomIn, ZoomOut, Maximize2 } from 'lucide-react';
 import { Database } from '../types/database';
 
 type MapRow = Database['public']['Tables']['maps']['Row'];
@@ -14,9 +15,14 @@ interface VaultMapProps {
 
 export default function VaultMap({ map, tiles, tileColors, onTileClick }: VaultMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const svgWrapperRef = useRef<HTMLDivElement>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [svgLoaded, setSvgLoaded] = useState(false);
   const loadingRef = useRef(false);
+  const [scale, setScale] = useState(1);
+  const [position, setPosition] = useState({ x: 0, y: 0 });
+  const [isDragging, setIsDragging] = useState(false);
+  const dragStart = useRef({ x: 0, y: 0 });
 
   useEffect(() => {
     if (!containerRef.current || svgLoaded || loadingRef.current) return;
@@ -127,6 +133,48 @@ export default function VaultMap({ map, tiles, tileColors, onTileClick }: VaultM
     };
   }, [svgLoaded, tileColors, onTileClick, tiles]);
 
+  const handleZoomIn = () => {
+    setScale(prev => Math.min(prev + 0.25, 3));
+  };
+
+  const handleZoomOut = () => {
+    setScale(prev => Math.max(prev - 0.25, 0.5));
+  };
+
+  const handleResetZoom = () => {
+    setScale(1);
+    setPosition({ x: 0, y: 0 });
+  };
+
+  const handleMouseDown = (e: React.MouseEvent) => {
+    if (e.button === 0) {
+      setIsDragging(true);
+      dragStart.current = {
+        x: e.clientX - position.x,
+        y: e.clientY - position.y
+      };
+    }
+  };
+
+  const handleMouseMove = (e: React.MouseEvent) => {
+    if (isDragging) {
+      setPosition({
+        x: e.clientX - dragStart.current.x,
+        y: e.clientY - dragStart.current.y
+      });
+    }
+  };
+
+  const handleMouseUp = () => {
+    setIsDragging(false);
+  };
+
+  const handleWheel = (e: React.WheelEvent) => {
+    e.preventDefault();
+    const delta = e.deltaY > 0 ? -0.1 : 0.1;
+    setScale(prev => Math.max(0.5, Math.min(3, prev + delta)));
+  };
+
   return (
     <div className="relative bg-slate-800 min-h-[400px]">
       {isLoading && (
@@ -134,12 +182,56 @@ export default function VaultMap({ map, tiles, tileColors, onTileClick }: VaultM
           <div className="text-white text-lg">Loading map...</div>
         </div>
       )}
+
+      <div className="absolute top-4 right-4 z-10 flex flex-col gap-2">
+        <button
+          onClick={handleZoomIn}
+          className="bg-slate-700 hover:bg-slate-600 text-white p-2 rounded-lg shadow-lg transition-colors"
+          title="Zoom In"
+        >
+          <ZoomIn size={20} />
+        </button>
+        <button
+          onClick={handleZoomOut}
+          className="bg-slate-700 hover:bg-slate-600 text-white p-2 rounded-lg shadow-lg transition-colors"
+          title="Zoom Out"
+        >
+          <ZoomOut size={20} />
+        </button>
+        <button
+          onClick={handleResetZoom}
+          className="bg-slate-700 hover:bg-slate-600 text-white p-2 rounded-lg shadow-lg transition-colors"
+          title="Reset View"
+        >
+          <Maximize2 size={20} />
+        </button>
+      </div>
+
       <div
-        ref={containerRef}
-        className={`w-full overflow-auto transition-opacity duration-100 ${
+        className={`w-full h-full overflow-hidden transition-opacity duration-100 ${
           isLoading ? 'opacity-0' : 'opacity-100'
-        }`}
-      />
+        } ${isDragging ? 'cursor-grabbing' : 'cursor-grab'}`}
+        onMouseDown={handleMouseDown}
+        onMouseMove={handleMouseMove}
+        onMouseUp={handleMouseUp}
+        onMouseLeave={handleMouseUp}
+        onWheel={handleWheel}
+      >
+        <div
+          ref={svgWrapperRef}
+          style={{
+            transform: `translate(${position.x}px, ${position.y}px) scale(${scale})`,
+            transformOrigin: 'center center',
+            transition: isDragging ? 'none' : 'transform 0.1s ease-out'
+          }}
+        >
+          <div
+            ref={containerRef}
+            className="w-full"
+          />
+        </div>
+      </div>
+
       <style>{`
         .tile-clickable {
           cursor: pointer;
