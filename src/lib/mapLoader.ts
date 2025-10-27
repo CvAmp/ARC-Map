@@ -1,6 +1,7 @@
 import { mapService } from './mapService';
 import { Database } from '../types/database';
 import { seedVaultOfMurongMap, checkIfVaultMapExists } from './seedVaultMap';
+import { seedMainMap, checkIfMainMapExists } from './seedMainMap';
 
 type MapRow = Database['public']['Tables']['maps']['Row'];
 type RegionRow = Database['public']['Tables']['regions']['Row'];
@@ -34,9 +35,20 @@ export const mapLoader = {
     }
   },
 
+  async initializeMainMap(): Promise<void> {
+    const exists = await checkIfMainMapExists();
+    if (!exists) {
+      console.log('ARC Main Map not found in database, creating...');
+      await seedMainMap();
+    } else {
+      console.log('ARC Main Map already exists in database');
+    }
+  },
+
   async getAvailableMaps(): Promise<MapListItem[]> {
     try {
       await this.initializeVaultMap();
+      await this.initializeMainMap();
 
       const { data, error } = await mapService.supabase
         .from('maps')

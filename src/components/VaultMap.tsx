@@ -43,10 +43,13 @@ export default function VaultMap({ map, tiles, tileColors, onTileClick }: VaultM
               styleElement.textContent = styleElement.textContent.replace(
                 /\.st2\s*\{[^}]*fill:\s*#[0-9a-fA-F]{6};[^}]*\}/g,
                 '.st2 { stroke: #000; stroke-miterlimit: 10; }'
+              ).replace(
+                /\.st3\s*\{[^}]*fill:\s*#[0-9a-fA-F]{6};[^}]*\}/g,
+                '.st3 { stroke: #000; stroke-miterlimit: 10; }'
               );
             }
 
-            const paths = svg.querySelectorAll('path.st2');
+            const paths = svg.querySelectorAll('path.st2, path.st3');
             console.log(`Found ${paths.length} clickable tiles`);
 
             paths.forEach((path, index) => {
@@ -87,7 +90,7 @@ export default function VaultMap({ map, tiles, tileColors, onTileClick }: VaultM
 
     console.log('Setting up click handlers and updating colors');
 
-    const paths = svg.querySelectorAll('path.st2');
+    const paths = svg.querySelectorAll('path.st2, path.st3');
     paths.forEach((path, index) => {
       const tileId = `tile-${index}`;
       const element = path as HTMLElement;
