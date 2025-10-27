@@ -141,14 +141,19 @@ function App() {
   const handleClearAll = useCallback(async () => {
     if (!selectedMapId || !loadedMap) return;
 
+    const tileIds = Object.keys(tileColors);
+    if (tileIds.length === 0) return;
+
+    setTileColors({});
+
     try {
-      const tileIds = Object.keys(tileColors);
-      for (const tileId of tileIds) {
-        await mapLoader.setTileColor(selectedMapId, tileId, null);
-      }
-      setTileColors({});
+      await Promise.all(
+        tileIds.map(tileId => mapLoader.setTileColor(selectedMapId, tileId, null))
+      );
     } catch (error) {
       console.error('Error clearing tiles:', error);
+      const colors = await mapLoader.getTileColors(selectedMapId);
+      setTileColors(colors);
     }
   }, [selectedMapId, loadedMap, tileColors]);
 

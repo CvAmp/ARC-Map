@@ -154,9 +154,7 @@ export const mapLoader = {
       }
 
       if (color === null) {
-        if (userId) {
-          await mapService.deleteTileColor(tile.id, userId);
-        }
+        await mapService.deleteTileColor(tile.id, userId || null);
       } else {
         await mapService.setTileColor({
           tile_id: tile.id,

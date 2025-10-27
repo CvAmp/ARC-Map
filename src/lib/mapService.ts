@@ -191,12 +191,19 @@ export const mapService = {
     return data;
   },
 
-  async deleteTileColor(tileId: string, userId: string) {
-    const { error } = await supabase
+  async deleteTileColor(tileId: string, userId: string | null) {
+    let query = supabase
       .from('tile_colors')
       .delete()
-      .eq('tile_id', tileId)
-      .eq('user_id', userId);
+      .eq('tile_id', tileId);
+
+    if (userId) {
+      query = query.eq('user_id', userId);
+    } else {
+      query = query.is('user_id', null);
+    }
+
+    const { error } = await query;
 
     if (error) throw error;
   },
