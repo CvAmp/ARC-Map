@@ -26,6 +26,7 @@ function App() {
   const [tileColors, setTileColors] = useState<TileColors>({});
   const [loadedMap, setLoadedMap] = useState<LoadedMap | null>(null);
   const [isLoadingMap, setIsLoadingMap] = useState(false);
+  const [mapLoadError, setMapLoadError] = useState<string | null>(null);
 
   const selectedMap = loadedMap?.map || null;
   const tiles = loadedMap?.tiles || [];
@@ -41,21 +42,30 @@ function App() {
     if (!selectedMapId) {
       setLoadedMap(null);
       setTileColors({});
+      setMapLoadError(null);
       return;
     }
 
     async function loadMapData() {
       setIsLoadingMap(true);
+      setMapLoadError(null);
       try {
         const mapData = await mapLoader.loadMap(selectedMapId);
+
+        if (!mapData) {
+          setMapLoadError('Map not found');
+          setLoadedMap(null);
+          setTileColors({});
+          return;
+        }
+
         setLoadedMap(mapData);
 
-        if (mapData) {
-          const colors = await mapLoader.getTileColors(mapData.map.id);
-          setTileColors(colors);
-        }
+        const colors = await mapLoader.getTileColors(mapData.map.id);
+        setTileColors(colors);
       } catch (error) {
         console.error('Error loading map:', error);
+        setMapLoadError(error instanceof Error ? error.message : 'Failed to load map');
         setLoadedMap(null);
         setTileColors({});
       } finally {
@@ -156,12 +166,29 @@ function App() {
     return <MapSelector onSelectMap={handleSelectMap} />;
   }
 
-  if (isLoadingMap || !loadedMap) {
+  if (isLoadingMap) {
     return (
       <div className="min-h-screen bg-slate-900 flex items-center justify-center">
         <div className="text-center">
           <Loader2 className="w-12 h-12 text-blue-400 animate-spin mx-auto mb-4" />
           <p className="text-slate-400 text-xl">Loading map...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (mapLoadError || !loadedMap) {
+    return (
+      <div className="min-h-screen bg-slate-900 flex items-center justify-center p-4">
+        <div className="max-w-md w-full bg-slate-800 rounded-xl p-8 border border-red-500/50">
+          <h2 className="text-2xl font-bold text-red-400 mb-4">Failed to Load Map</h2>
+          <p className="text-slate-300 mb-6">{mapLoadError || 'Map not found'}</p>
+          <button
+            onClick={handleBackToMapSelector}
+            className="w-full px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-colors font-medium"
+          >
+            Back to Map Selection
+          </button>
         </div>
       </div>
     );

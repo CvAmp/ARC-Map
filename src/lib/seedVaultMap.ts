@@ -27,10 +27,20 @@ export async function seedVaultOfMurongMap(userId?: string) {
     };
 
     console.log('Creating map record...');
-    const map = await mapService.createMap(mapData);
+    let map;
+    try {
+      map = await mapService.createMap(mapData);
+    } catch (error: any) {
+      if (error?.code === '23505') {
+        console.log('Map already exists, fetching existing map...');
+        map = await mapService.getMapBySlug('vault-of-murong');
+      } else {
+        throw error;
+      }
+    }
 
     if (!map) {
-      throw new Error('Failed to create map');
+      throw new Error('Failed to create or fetch map');
     }
 
     console.log(`Map created with ID: ${map.id}`);
@@ -96,6 +106,7 @@ export async function checkIfVaultMapExists(): Promise<boolean> {
     const map = await mapService.getMapBySlug('vault-of-murong');
     return !!map;
   } catch (error) {
+    console.error('Error checking if vault map exists:', error);
     return false;
   }
 }
