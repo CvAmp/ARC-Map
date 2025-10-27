@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 import { ArrowLeft, Loader2 } from 'lucide-react';
 import VaultMap from './components/VaultMap';
 import MapSelector from './components/MapSelector';
+import BulkTileSelector from './components/BulkTileSelector';
 import { mapLoader, LoadedMap } from './lib/mapLoader';
 import { Database } from './types/database';
 
@@ -30,6 +31,117 @@ function App() {
 
   const selectedMap = loadedMap?.map || null;
   const tiles = loadedMap?.tiles || [];
+
+  const handleTileClick = useCallback(async (tileId: string) => {
+    if (!selectedMap || !selectedMapId) return;
+
+    setTileColors(prevColors => {
+      const currentTileColor = prevColors[tileId];
+      const config = selectedMap.config || {};
+
+      console.log('Tile clicked:', tileId);
+      console.log('Current tile color:', currentTileColor);
+      console.log('Selected color:', selectedColor);
+
+      if (config.vaultTile && tileId === config.vaultTile && currentTileColor !== selectedColor) {
+        const postsOfMurong = Array.isArray(config.postsOfMurong) ? config.postsOfMurong : [];
+        const postsRequired = config.postsRequired || 0;
+
+        const postsControlled = postsOfMurong.filter(
+          postId => prevColors[postId] === selectedColor
+        ).length;
+
+        console.log(`Posts controlled by ${selectedColor}:`, postsControlled);
+
+        if (postsControlled < postsRequired) {
+          console.log(`Cannot capture Vault: Need at least ${postsRequired} Posts of Murong`);
+          alert(`You must control at least ${postsRequired} Posts of Murong to capture the Vault!`);
+          return prevColors;
+        }
+      }
+
+      const newColor = currentTileColor === selectedColor ? null : selectedColor;
+
+      mapLoader.setTileColor(selectedMapId, tileId, newColor).catch(error => {
+        console.error('Error updating tile color:', error);
+      });
+
+      const newTileColors = { ...prevColors };
+      if (newColor === null) {
+        delete newTileColors[tileId];
+      } else {
+        newTileColors[tileId] = newColor;
+      }
+      return newTileColors;
+    });
+  }, [selectedColor, selectedMap, selectedMapId]);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      (window as any).arcMapAPI = {
+        selectTile: (tileId: string, color?: string) => {
+          const colorToUse = color || selectedColor;
+          if (!selectedMapId) {
+            console.error('No map selected');
+            return false;
+          }
+          handleTileClick(tileId);
+          return true;
+        },
+        selectTiles: (tileIds: string[], color?: string) => {
+          const colorToUse = color || selectedColor;
+          if (!selectedMapId) {
+            console.error('No map selected');
+            return { success: [], failed: tileIds };
+          }
+          const success: string[] = [];
+          const failed: string[] = [];
+          tileIds.forEach(id => {
+            try {
+              handleTileClick(id);
+              success.push(id);
+            } catch (error) {
+              failed.push(id);
+            }
+          });
+          return { success, failed };
+        },
+        selectByIndex: (index: number, color?: string) => {
+          return (window as any).arcMapAPI.selectTile(`tile-${index}`, color);
+        },
+        selectByIndexes: (indexes: number[], color?: string) => {
+          const tileIds = indexes.map(i => `tile-${i}`);
+          return (window as any).arcMapAPI.selectTiles(tileIds, color);
+        },
+        setColor: (color: string) => {
+          const validColor = COLORS.find(c => c.value === color || c.name.toLowerCase() === color.toLowerCase());
+          if (validColor) {
+            setSelectedColor(validColor.value);
+            return true;
+          }
+          console.error('Invalid color. Valid colors:', COLORS.map(c => `${c.name} (${c.value})`));
+          return false;
+        },
+        getColors: () => COLORS,
+        getTileColors: () => tileColors,
+        help: () => {
+          console.log(`
+ARC Map API Commands:
+  arcMapAPI.selectTile('tile-46')          - Select a single tile by ID
+  arcMapAPI.selectByIndex(46)              - Select a single tile by index number
+  arcMapAPI.selectTiles(['tile-1', ...])   - Select multiple tiles
+  arcMapAPI.selectByIndexes([1, 2, 3])     - Select multiple tiles by index
+  arcMapAPI.setColor('#3b82f6')            - Set current color
+  arcMapAPI.setColor('blue')               - Set color by name
+  arcMapAPI.getColors()                    - List available colors
+  arcMapAPI.getTileColors()                - Get current tile color state
+  arcMapAPI.help()                         - Show this help message
+          `);
+        }
+      };
+      console.log('ARC Map API loaded. Type arcMapAPI.help() for commands.');
+    }
+  }, [selectedMapId, selectedColor, tileColors, handleTileClick]);
 
   useEffect(() => {
     const savedMapId = localStorage.getItem(SELECTED_MAP_KEY);
@@ -76,50 +188,6 @@ function App() {
     loadMapData();
   }, [selectedMapId]);
 
-  const handleTileClick = useCallback(async (tileId: string) => {
-    if (!selectedMap || !selectedMapId) return;
-
-    setTileColors(prevColors => {
-      const currentTileColor = prevColors[tileId];
-      const config = selectedMap.config || {};
-
-      console.log('Tile clicked:', tileId);
-      console.log('Current tile color:', currentTileColor);
-      console.log('Selected color:', selectedColor);
-
-      if (config.vaultTile && tileId === config.vaultTile && currentTileColor !== selectedColor) {
-        const postsOfMurong = Array.isArray(config.postsOfMurong) ? config.postsOfMurong : [];
-        const postsRequired = config.postsRequired || 0;
-
-        const postsControlled = postsOfMurong.filter(
-          postId => prevColors[postId] === selectedColor
-        ).length;
-
-        console.log(`Posts controlled by ${selectedColor}:`, postsControlled);
-
-        if (postsControlled < postsRequired) {
-          console.log(`Cannot capture Vault: Need at least ${postsRequired} Posts of Murong`);
-          alert(`You must control at least ${postsRequired} Posts of Murong to capture the Vault!`);
-          return prevColors;
-        }
-      }
-
-      const newColor = currentTileColor === selectedColor ? null : selectedColor;
-
-      mapLoader.setTileColor(selectedMapId, tileId, newColor).catch(error => {
-        console.error('Error updating tile color:', error);
-      });
-
-      const newTileColors = { ...prevColors };
-      if (newColor === null) {
-        delete newTileColors[tileId];
-      } else {
-        newTileColors[tileId] = newColor;
-      }
-      return newTileColors;
-    });
-  }, [selectedColor, selectedMap, selectedMapId]);
-
   const colorCounts = useMemo(() => {
     if (!selectedMap) return {};
 
@@ -165,6 +233,49 @@ function App() {
     setSelectedMapId(null);
     localStorage.removeItem(SELECTED_MAP_KEY);
   }, []);
+
+  const handleBulkSelectTiles = useCallback((tileIds: string[]) => {
+    tileIds.forEach(tileId => {
+      handleTileClick(tileId);
+    });
+  }, [handleTileClick]);
+
+  const handleExportState = useCallback(() => {
+    const state = {
+      mapId: selectedMapId,
+      tileColors: tileColors,
+      exportedAt: new Date().toISOString(),
+    };
+    return JSON.stringify(state, null, 2);
+  }, [selectedMapId, tileColors]);
+
+  const handleImportState = useCallback(async (stateText: string) => {
+    try {
+      const state = JSON.parse(stateText);
+
+      if (!state.tileColors || typeof state.tileColors !== 'object') {
+        throw new Error('Invalid state format');
+      }
+
+      if (state.mapId && state.mapId !== selectedMapId) {
+        console.warn('Imported state is from a different map');
+      }
+
+      await handleClearAll();
+
+      for (const [tileId, color] of Object.entries(state.tileColors)) {
+        if (typeof color === 'string') {
+          await mapLoader.setTileColor(selectedMapId!, tileId, color);
+        }
+      }
+
+      const colors = await mapLoader.getTileColors(selectedMapId!);
+      setTileColors(colors);
+    } catch (error) {
+      console.error('Failed to import state:', error);
+      throw error;
+    }
+  }, [selectedMapId, handleClearAll]);
 
   if (!selectedMapId) {
     return <MapSelector onSelectMap={handleSelectMap} />;
@@ -247,6 +358,15 @@ function App() {
               Clear All
             </button>
           </div>
+        </div>
+
+        <div className="mb-8">
+          <BulkTileSelector
+            onSelectTiles={handleBulkSelectTiles}
+            onExportState={handleExportState}
+            onImportState={handleImportState}
+            selectedColor={selectedColor}
+          />
         </div>
 
         <div className="bg-slate-800 rounded-xl p-6 shadow-2xl border border-slate-700">
