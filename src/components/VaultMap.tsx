@@ -58,6 +58,13 @@ export default function VaultMap({ map, tiles, tileColors, onTileClick }: VaultM
             const paths = svg.querySelectorAll('path.st2, path.st3');
             console.log(`Found ${paths.length} clickable tiles`);
 
+            const nonClickableElements = svg.querySelectorAll('rect.st1, path.st4');
+            nonClickableElements.forEach((element) => {
+              const el = element as HTMLElement;
+              el.style.cursor = 'default';
+              el.style.pointerEvents = 'none';
+            });
+
             paths.forEach((path, index) => {
               const tileId = `tile-${index}`;
               path.setAttribute('data-tile-id', tileId);
