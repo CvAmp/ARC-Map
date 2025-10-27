@@ -59,8 +59,7 @@ async function seedZone3(mapId: string) {
     map_id: mapId,
     name: 'Zone 3',
     slug: 'zone-3',
-    svg_filename: 'ARC-Map_Main.svg',
-    svg_group_id: 'zone_3'
+    svg_filename: 'ARC-Map_Main.svg'
   };
 
   console.log('Creating Zone 3 region...');
@@ -80,7 +79,6 @@ async function seedZone3(mapId: string) {
       map_id: mapId,
       region_id: region.id,
       tile_index: i,
-      name: `Zone 3 - Tile ${i + 1}`,
       is_selectable: true
     });
   }
