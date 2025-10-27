@@ -142,11 +142,30 @@ export const mapService = {
   },
 
   async setTileColor(colorData: TileColorInsert) {
+    if (colorData.user_id === null) {
+      const { data: existing } = await supabase
+        .from('tile_colors')
+        .select('id')
+        .eq('tile_id', colorData.tile_id)
+        .is('user_id', null)
+        .maybeSingle();
+
+      if (existing) {
+        const { data, error } = await supabase
+          .from('tile_colors')
+          .update({ color: colorData.color, updated_at: new Date().toISOString() })
+          .eq('id', existing.id)
+          .select()
+          .maybeSingle();
+
+        if (error) throw error;
+        return data;
+      }
+    }
+
     const { data, error } = await supabase
       .from('tile_colors')
-      .upsert(colorData, {
-        onConflict: 'tile_id,user_id'
-      })
+      .insert(colorData)
       .select()
       .maybeSingle();
 
@@ -162,6 +181,8 @@ export const mapService = {
 
     if (userId) {
       query = query.eq('user_id', userId);
+    } else {
+      query = query.is('user_id', null);
     }
 
     const { data, error } = await query;
