@@ -136,7 +136,7 @@ export default function VaultMap({ map, tiles, tileColors, onTileClick }: VaultM
       )}
       <div
         ref={containerRef}
-        className={`w-full overflow-auto transition-opacity duration-300 ${
+        className={`w-full overflow-auto transition-opacity duration-100 ${
           isLoading ? 'opacity-0' : 'opacity-100'
         }`}
       />
